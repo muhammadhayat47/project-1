@@ -1,11 +1,14 @@
 services:
   backend:
     build: ./backend
-    container_name: careeros-backend
+    container_name: careernova-backend
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=sqlite:///./data/careeros.db
+      - DATABASE_URL=sqlite:///./data/careernova.db
+      # Required: set SECRET_KEY in your shell or a .env file next to this file
+      # (generate one with: python -c "import secrets; print(secrets.token_urlsafe(48))")
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY before running docker compose}
       - CORS_ORIGINS=http://localhost,http://localhost:80
       # Optional — uncomment and set to unlock GPT-4o roadmaps/cover letters:
       # - OPENAI_API_KEY=sk-...
@@ -13,12 +16,12 @@ services:
       # - ADZUNA_APP_ID=...
       # - ADZUNA_APP_KEY=...
     volumes:
-      - careeros-data:/app/data
+      - careernova-data:/app/data
     restart: unless-stopped
 
   frontend:
     build: ./frontend
-    container_name: careeros-frontend
+    container_name: careernova-frontend
     ports:
       - "80:80"
     depends_on:
@@ -26,4 +29,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  careeros-data:
+  careernova-data:

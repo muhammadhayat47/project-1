@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const loadMe = useCallback(async () => {
-    const token = localStorage.getItem("careeros_token");
+    const token = localStorage.getItem("careernova_token");
     if (!token) {
       setLoading(false);
       return;
@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
       const { data } = await api.get("/api/auth/me");
       setUser(data);
     } catch {
-      localStorage.removeItem("careeros_token");
+      localStorage.removeItem("careernova_token");
       setUser(null);
     } finally {
       setLoading(false);
@@ -31,7 +31,7 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     try {
       const { data } = await api.post("/api/auth/login", { email, password });
-      localStorage.setItem("careeros_token", data.access_token);
+      localStorage.setItem("careernova_token", data.access_token);
       setUser(data.user);
       return { ok: true };
     } catch (err) {
@@ -42,7 +42,7 @@ export function AuthProvider({ children }) {
   async function register(full_name, email, password) {
     try {
       const { data } = await api.post("/api/auth/register", { full_name, email, password });
-      localStorage.setItem("careeros_token", data.access_token);
+      localStorage.setItem("careernova_token", data.access_token);
       setUser(data.user);
       return { ok: true };
     } catch (err) {
@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
-    localStorage.removeItem("careeros_token");
+    localStorage.removeItem("careernova_token");
     setUser(null);
   }
 

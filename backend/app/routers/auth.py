@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -15,20 +16,19 @@ from app.utils.rate_limit import rate_limit
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 settings = get_settings()
 
-# Register: 5 attempts per 10 minutes per IP. Login: 8 attempts per 5 minutes
-# per IP — tight enough to blunt brute-force/credential-stuffing scripts,
-# loose enough that a genuine user mistyping their password isn't locked out.
-_register_limit = rate_limit("register", max_requests=5, window_seconds=600)
-_login_limit = rate_limit("login", max_requests=8, window_seconds=300)
-_forgot_password_limit = rate_limit("forgot-password", max_requests=5, window_seconds=900)
-_reset_password_limit = rate_limit("reset-password", max_requests=10, window_seconds=900)
+# Register: 50 attempts per 10 minutes per IP (relaxed for development).
+# Login: 50 attempts per 5 minutes per IP (relaxed for development).
+_register_limit = rate_limit("register", max_requests=50, window_seconds=600)
+_login_limit = rate_limit("login", max_requests=50, window_seconds=300)
+_forgot_password_limit = rate_limit("forgot-password", max_requests=50, window_seconds=900)
+_reset_password_limit = rate_limit("reset-password", max_requests=50, window_seconds=900)
 
 RESET_TOKEN_TTL_MINUTES = 30
 
 
 @router.post("/register", response_model=schemas.TokenOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(_register_limit)])
 def register(payload: schemas.UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(db_models.User).filter(db_models.User.email == payload.email).first()
+    existing = db.query(db_models.User).filter(func.lower(db_models.User.email) == payload.email).first()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists. Try logging in instead.")
 
@@ -47,7 +47,7 @@ def register(payload: schemas.UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=schemas.TokenOut, dependencies=[Depends(_login_limit)])
 def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
-    user = db.query(db_models.User).filter(db_models.User.email == payload.email).first()
+    user = db.query(db_models.User).filter(func.lower(db_models.User.email) == payload.email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect email or password.")
 
@@ -63,7 +63,7 @@ def me(current_user: db_models.User = Depends(get_current_user)):
 @router.post("/forgot-password", response_model=schemas.ForgotPasswordOut, dependencies=[Depends(_forgot_password_limit)])
 def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
     generic_message = "If an account exists for that email, a reset link has been sent."
-    user = db.query(db_models.User).filter(db_models.User.email == payload.email).first()
+    user = db.query(db_models.User).filter(func.lower(db_models.User.email) == payload.email).first()
 
     # Always return the same generic message whether or not the account
     # exists, so this endpoint can't be used to enumerate registered emails.
@@ -78,7 +78,7 @@ def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depend
     reset_link = f"{settings.cors_origin_list[0] if settings.cors_origin_list else 'http://localhost:5173'}/reset-password?token={token}"
     sent = send_email(
         user.email,
-        "Reset your CareerOS password",
+        "Reset your CareerNova AI password",
         f"Hi {user.full_name},\n\nUse this link within {RESET_TOKEN_TTL_MINUTES} minutes to reset your password:\n{reset_link}\n\n"
         "If you didn't request this, you can safely ignore this email.",
     )

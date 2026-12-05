@@ -1,96 +1,127 @@
 """
-AI Job Risk Assessment module.
+AI Job Risk Assessment: how exposed a job is to automation.
 
-Trains a small RandomForest classifier (scikit-learn — "Boost[ed]" model
-family named in the proposal) on a curated seed dataset of job
-characteristics, then scores any job title/description by first checking
-for a close match in the seed set and otherwise estimating its
-characteristics from keyword signal in the title + description. The model
-trains once at process startup (a few milliseconds on 30 rows) and is
-reused for every request.
+How it works
+------------
+1. A RandomForest classifier (scikit-learn) is trained once, at startup, on risk_data.py:
+   110 jobs, each with five 0-1 scores (routineness, creativity, social, physical,
+   data_driven) and a High / Medium / Low label.
+2. A job the app already knows (its title is in that data) is scored from its stored scores.
+3. A job it has never seen is handled by SIMILARITY: its title (and the description, if the user
+   gives one) is compared with every known job using TF-IDF, the five scores are estimated as the
+   similarity-weighted average of the 5 most similar known jobs, and the answer averages the
+   RandomForest's opinion of those estimated scores with a nearest-neighbour vote.
+4. The answer says which of these happened (`basis`), how much to trust it (`confidence`, from
+   how similar the closest known job is) and which known jobs it leaned on (`similar_jobs`).
+
+Measured accuracy (leave-one-out on the 110 rows, see backend/evaluate_models.py and
+EVALUATION.md): about 94% when a job's scores are known, about 58% for an unseen job title
+alone and about 71% when a description is also given. Confidence is meaningful: estimates
+backed by a close match were right far more often than estimates with no close match. The
+labels are expert judgement, not ground truth, so these numbers describe agreement with them.
 """
 from __future__ import annotations
 
-import re
-
+import numpy as np
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.feature_extraction.text import TfidfVectorizer
 
-from app.services.seed_data import risk_training_dataset
+from app.services.risk_data import FEATURES, risk_rows
 
-FEATURES = ["routineness", "creativity", "social", "physical", "data_driven"]
+NEIGHBOURS = 5  # how many similar known jobs an estimate is built from
+MAX_DESCRIPTION_CHARS = 4000
 
-# Keyword signal banks used to estimate features for a job we haven't seen before.
-_KEYWORDS: dict[str, list[str]] = {
-    "routineness": ["data entry", "processing", "repetitive", "clerk", "operator", "cashier",
-                    "bookkeeping", "invoice", "scheduling", "assembly", "sorting", "filing"],
-    "creativity": ["design", "creative", "strategy", "innovat", "content", "brand", "research",
-                   "engineer", "architect", "product", "writing", "art"],
-    "social": ["customer", "client", "sales", "support", "teach", "counsel", "nurse", "care",
-               "manage", "hr", "recruit", "communication", "stakeholder", "negotiat"],
-    "physical": ["driver", "warehouse", "construction", "electrician", "plumb", "field",
-                 "technician", "manufacturing", "assembly", "delivery", "repair", "install"],
-    "data_driven": ["data", "analytics", "analyst", "scientist", "statistics", "reporting",
-                     "financial", "accounting", "machine learning", "ai", "sql", "model"],
-}
-
-
-def _keyword_score(text: str, keywords: list[str]) -> float:
-    text_l = text.lower()
-    hits = sum(1 for kw in keywords if kw in text_l)
-    return min(1.0, hits / 3.0)
-
-
-def _estimate_features(title: str, description: str | None) -> dict[str, float]:
-    text = f"{title} {description or ''}"
-    scores = {feat: 0.35 + 0.5 * _keyword_score(text, kws) for feat, kws in _KEYWORDS.items()}
-    return scores
-
-
-def _closest_seed_match(title: str, dataset: list[dict]) -> dict | None:
-    title_l = title.lower().strip()
-    for row in dataset:
-        if row["title"].lower() == title_l:
-            return row
-    for row in dataset:
-        seed_words = set(re.findall(r"[a-z]+", row["title"].lower()))
-        query_words = set(re.findall(r"[a-z]+", title_l))
-        if seed_words & query_words and len(seed_words & query_words) >= 1:
-            return row
-    return None
+# How similar the closest known job is -> how far to trust an estimate. The cut-offs come from
+# the leave-one-out test: at >= 0.35 the estimate was right about 3 times in 4; below 0.15 it was
+# no better than guessing.
+SIMILARITY_MEDIUM = 0.35
+SIMILARITY_LOW = 0.15
+SIMILARITY_NONE = 0.05  # below this the title shares nothing with any known job: no estimate is made
 
 
 class RiskModel:
-    def __init__(self) -> None:
-        self.dataset = risk_training_dataset()
-        self.clf = RandomForestClassifier(n_estimators=300, max_depth=4, random_state=42)
-        X = [[row[f] for f in FEATURES] for row in self.dataset]
-        y = [row["risk"] for row in self.dataset]
-        self.clf.fit(X, y)
+    def __init__(self, rows: list[dict] | None = None) -> None:
+        # `rows` lets evaluate_models.py train on a subset (leave-one-out) to measure accuracy.
+        self.dataset = rows if rows is not None else risk_rows()
+        self.titles = [row["title"] for row in self.dataset]
+        self.X = np.array([[row[f] for f in FEATURES] for row in self.dataset])
+        self.y = np.array([row["risk"] for row in self.dataset])
+        self._by_title = {row["title"].lower(): row for row in self.dataset}
+
+        # class_weight="balanced": High-risk jobs are the minority in the data, and a model that
+        # under-warns is the worse mistake, so give every class equal weight when fitting.
+        self.clf = RandomForestClassifier(n_estimators=300, max_depth=4, random_state=42, class_weight="balanced")
+        self.clf.fit(self.X, self.y)
         self.classes_ = [str(c) for c in self.clf.classes_]  # plain str, not numpy.str_
 
-    def predict(self, title: str, description: str | None = None) -> dict:
-        seed_match = _closest_seed_match(title, self.dataset)
-        if seed_match:
-            features = {f: seed_match[f] for f in FEATURES}
-        else:
-            features = _estimate_features(title, description)
+        # Two views of "which known job is this like": spelling of the title (so "Sr. Data Entry
+        # Operator" finds "Data Entry Clerk") and the words used to describe the work.
+        self._char = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5)).fit(self.titles)
+        self._char_matrix = self._char.transform(self.titles)
+        texts = [f"{row['title']} {row['description']}" for row in self.dataset]
+        self._word = TfidfVectorizer(stop_words="english", sublinear_tf=True).fit(texts)
+        self._word_matrix = self._word.transform(texts)
 
-        X = [[features[f] for f in FEATURES]]
-        proba = self.clf.predict_proba(X)[0]
+    def _similarity(self, title: str, description: str | None) -> np.ndarray:
+        by_spelling = (self._char.transform([title]) @ self._char_matrix.T).toarray()[0]
+        query = f"{title} {(description or '')[:MAX_DESCRIPTION_CHARS]}".strip()
+        by_words = (self._word.transform([query]) @ self._word_matrix.T).toarray()[0]
+        return (by_spelling + by_words) / 2
+
+    def predict(self, title: str, description: str | None = None) -> dict:
+        title = " ".join(title.split())
+        known = self._by_title.get(title.lower())
+
+        if known:
+            features = {f: known[f] for f in FEATURES}
+            proba = self.clf.predict_proba([[features[f] for f in FEATURES]])[0]
+            basis, confidence, similar, note = "known_job", "high", [], None
+        else:
+            sims = self._similarity(title, description)
+            nearest = np.argsort(-sims)[:NEIGHBOURS]
+            weights = sims[nearest] + 1e-9
+            estimated = (self.X[nearest] * weights[:, None]).sum(axis=0) / weights.sum()
+            features = {f: round(float(v), 2) for f, v in zip(FEATURES, estimated)}
+
+            forest = self.clf.predict_proba([estimated])[0]
+            # neighbour vote, with each class's votes divided by how common that class is in the data
+            # (same reason as class_weight above: do not let the biggest class win by default)
+            prior = np.array([np.mean(self.y == cls) for cls in self.classes_])
+            votes = np.array([weights[self.y[nearest] == cls].sum() for cls in self.classes_]) / prior
+            proba = (forest + votes / votes.sum()) / 2
+
+            top = float(sims[nearest[0]])
+            confidence = "medium" if top >= SIMILARITY_MEDIUM else "low" if top >= SIMILARITY_LOW else "very_low"
+            basis = "estimated"
+            similar = [self.titles[j] for j in nearest[:3]]
+            if top < SIMILARITY_NONE:
+                # Nothing in common with any known job: neighbours would be arbitrary, so do not
+                # pretend. Show the overall average of the data and say so.
+                proba = np.array([float(np.mean(self.y == cls)) for cls in self.classes_])
+                features = {f: round(float(v), 2) for f, v in zip(FEATURES, self.X.mean(axis=0))}
+                similar = []
+                note = ("We could not match this job title to anything we know, so this is only the overall average of our data, "
+                        "not an estimate for this job. Add a description of the work for a real estimate.")
+            elif confidence == "medium":
+                note = "Estimated from the most similar known jobs. Adding a short description of the work makes it more accurate."
+            else:
+                note = ("This job is not very similar to any job we know, so treat the result as a rough guess. "
+                        "Adding a short description of the work helps.")
+
         breakdown = {cls: round(float(p) * 100, 1) for cls, p in zip(self.classes_, proba)}
         risk_level = max(breakdown, key=breakdown.get)
-        risk_score = breakdown[risk_level]
-
-        drivers = self._drivers(features, risk_level)
-        tips = self._resilience_tips(risk_level, features)
 
         return {
             "job_title": title,
             "risk_level": risk_level,
-            "risk_score_pct": risk_score,
+            "risk_score_pct": breakdown[risk_level],
             "probability_breakdown": breakdown,
-            "drivers": drivers,
-            "resilience_tips": tips,
+            "drivers": self._drivers(features, risk_level),
+            "resilience_tips": self._resilience_tips(risk_level, features),
+            "basis": basis,
+            "confidence": confidence,
+            "similar_jobs": similar,
+            "note": note,
         }
 
     @staticmethod

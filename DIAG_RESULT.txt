@@ -1,0 +1,23 @@
+===== Backend check  Sat 10/24/2026  9:11:38.23 ===== 
+ 
+[1] Python used by the backend: 
+Python 3.14.0
+ 
+[2] Can the app code be imported? 
+IMPORT OK
+ 
+[3] Programs listening on port 8000 (empty = nothing is running): 
+ 
+[4] Does anything answer on http://127.0.0.1:8000/api/health ? 
+(curl exit code: 7) 
+ 
+[5] Test-start of the server on port 8001 (10 seconds): 
+{"status":"ok","database":"ok","ai_enabled":false,"live_jobs_enabled":false,"email_enabled":false}(curl exit code: 0) 
+ 
+[6] Output of the test server: 
+INFO:     Started server process [15220]
+INFO:     Waiting for application startup.
+INFO:careernova:CareerNova AI API ready — AI features: template fallback | live job data: demo dataset
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59312 - "GET /api/health HTTP/1.1" 200 OK

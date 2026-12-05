@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+from datetime import date, datetime, timedelta, timezone
 
 from app.utils.taxonomy import COMPANIES, COUNTRIES, JOB_TITLES
 
@@ -27,31 +28,59 @@ def _seeded_random(*parts: str) -> random.Random:
     return random.Random(seed)
 
 
-def hiring_history_for_role(role: str, location: str = "Global") -> list[float]:
-    """24 months of synthetic hiring-post counts with trend + seasonality + noise."""
+def _utc_today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+# Month 0 of the hiring series. Every calendar month after this has its own
+# fixed value, so as real time passes the chart rolls forward by itself: a new
+# month appears on the right, the oldest drops off the left, and the months in
+# between never change.
+HIRING_BASE_MONTH = 2024 * 12 + 1  # January 2024
+
+
+def hiring_history_for_role(role: str, location: str = "Global", as_of: date | None = None) -> list[float]:
+    """The last 24 *completed* calendar months of hiring-post counts (trend +
+    seasonality + noise), ending with the month before `as_of` (default: today).
+
+    Values are tied to real calendar months, not to list positions, so the
+    series moves forward with the calendar instead of being frozen."""
+    today = as_of or _utc_today()
     rnd = _seeded_random("hiring", role.lower(), location.lower())
     base = 60 + rnd.randint(0, 140)
-    trend = rnd.uniform(-1.0, 3.0)  # some roles cooling, most growing
+    monthly_growth = rnd.uniform(-0.004, 0.012)  # some roles cooling, most growing
     seasonal_amp = rnd.uniform(5, 20)
     noise = rnd.uniform(4, 12)
+    phase = rnd.uniform(0, 2 * math.pi)
 
+    this_month = today.year * 12 + today.month
     values = []
-    for t in range(MONTHS):
-        seasonal = seasonal_amp * math.sin(2 * math.pi * t / 12)
-        val = base + trend * t + seasonal + rnd.gauss(0, noise)
-        values.append(max(0.0, round(val, 1)))
+    for abs_month in range(this_month - MONTHS, this_month):
+        k = abs_month - HIRING_BASE_MONTH
+        month_of_year = (abs_month - 1) % 12
+        level = base * (1 + monthly_growth) ** k
+        seasonal = seasonal_amp * math.sin(2 * math.pi * month_of_year / 12 + phase)
+        month_noise = _seeded_random("hiring-noise", role.lower(), location.lower(), str(abs_month)).gauss(0, noise)
+        values.append(max(0.0, round(level + seasonal + month_noise, 1)))
     return values
 
 
-def top_hiring_companies_for_role(role: str, location: str = "Global") -> list[dict]:
+def top_hiring_companies_for_role(role: str, location: str = "Global", as_of: date | None = None) -> list[dict]:
+    """Top hiring companies. Which companies appear is stable; their open-role
+    counts and hiring trends shift every day (a day-seeded drift), so the list
+    keeps moving like a real job board instead of showing the same numbers."""
+    today = as_of or _utc_today()
     rnd = _seeded_random("companies", role.lower(), location.lower())
     picks = rnd.sample(COMPANIES, k=5)
     results = []
     for c in picks:
+        base_roles = rnd.randint(3, 42)
+        base_trend = rnd.uniform(-15, 45)
+        drift = _seeded_random("companies-day", role.lower(), location.lower(), c, today.isoformat())
         results.append({
             "company": c,
-            "open_roles": rnd.randint(3, 42),
-            "hiring_trend_pct": round(rnd.uniform(-15, 45), 1),
+            "open_roles": max(1, base_roles + drift.randint(-3, 4)),
+            "hiring_trend_pct": round(base_trend + drift.uniform(-3.0, 3.0), 1),
         })
     results.sort(key=lambda r: r["open_roles"], reverse=True)
     return results
@@ -71,16 +100,40 @@ def _stable_hash(text: str) -> int:
 # even in demo mode. Unlisted roles fall back to a bounded hash-based
 # estimate so the app still returns a plausible figure for any input.
 ROLE_BASE_SALARY_USD: dict[str, int] = {
-    "software engineer": 130000, "frontend developer": 115000, "backend developer": 125000,
-    "full stack developer": 122000, "data scientist": 140000, "data analyst": 85000,
-    "machine learning engineer": 155000, "ai engineer": 150000, "devops engineer": 135000,
-    "cloud engineer": 132000, "product manager": 135000, "project manager": 95000,
-    "ui/ux designer": 95000, "qa engineer": 90000, "business analyst": 82000,
-    "digital marketing specialist": 68000, "financial analyst": 85000, "hr generalist": 65000,
-    "cybersecurity analyst": 110000, "data engineer": 138000, "mobile app developer": 118000,
-    "database administrator": 98000, "network engineer": 92000, "accountant": 65000,
-    "operations manager": 90000, "recruiter": 62000, "graphic designer": 60000,
-    "content writer": 55000, "sales executive": 75000, "customer support specialist": 48000,
+    # Software & engineering
+    "software engineer": 136000, "frontend developer": 115000, "backend developer": 125000,
+    "full stack developer": 122000, "mobile app developer": 118000, "game developer": 105000,
+    "embedded systems engineer": 120000, "blockchain developer": 145000,
+    # Data science & AI
+    "data scientist": 140000, "data analyst": 85000, "data engineer": 138000,
+    "machine learning engineer": 155000, "ai engineer": 150000,
+    "business intelligence analyst": 92000, "statistician": 100000, "research scientist": 135000,
+    # Business & systems analysis
+    "business analyst": 82000, "systems analyst": 88000,
+    # Cyber security
+    "cybersecurity analyst": 110000, "penetration tester": 118000, "security engineer": 135000,
+    "information security manager": 150000,
+    # IT & infrastructure
+    "it support specialist": 55000, "it manager": 125000, "systems administrator": 85000,
+    "network engineer": 92000, "cloud engineer": 132000, "cloud architect": 160000,
+    "devops engineer": 135000, "site reliability engineer": 145000, "database administrator": 98000,
+    "solutions architect": 150000, "qa engineer": 90000, "technical support engineer": 70000,
+    # Product & project
+    "product manager": 135000, "project manager": 95000, "scrum master": 100000, "program manager": 125000,
+    # Design
+    "ui/ux designer": 95000, "graphic designer": 60000, "product designer": 110000,
+    # Marketing & content
+    "digital marketing specialist": 68000, "seo specialist": 62000, "content writer": 55000,
+    "social media manager": 65000, "marketing manager": 105000, "technical writer": 80000,
+    # Finance & accounting
+    "financial analyst": 85000, "accountant": 65000, "investment analyst": 110000, "auditor": 78000,
+    # People, ops & sales
+    "hr generalist": 65000, "recruiter": 62000, "operations manager": 90000, "supply chain analyst": 75000,
+    "sales executive": 75000, "account manager": 78000, "customer support specialist": 48000,
+    "customer success manager": 85000, "management consultant": 120000,
+    # Engineering (non-software) & other
+    "civil engineer": 88000, "mechanical engineer": 90000, "electrical engineer": 98000,
+    "teacher": 58000, "registered nurse": 82000,
 }
 
 
@@ -120,18 +173,36 @@ def salary_points_for_role(role: str) -> list[dict]:
     return points
 
 
-def job_seed_listings(role: str, location: str | None, remote_only: bool, limit: int = 30) -> list[dict]:
-    """A bundled, realistic pool of job listings used when no live jobs API key is set."""
-    rnd = _seeded_random("jobs", role.lower(), (location or "any").lower())
+def job_seed_listings(role: str, location: str | None, remote_only: bool, limit: int = 30, as_of: date | None = None) -> list[dict]:
+    """A bundled, realistic pool of job listings used when no live jobs API key is set.
+
+    The feed moves with the calendar like a real job board: every listing ages by
+    one day each day, and when a listing reaches the end of its life a *new* one
+    (new company, salary and description) takes its place, posted "today"."""
+    today = as_of or _utc_today()
+    day = today.toordinal()
+    role_key = role.lower()
+    loc_key = (location or "any").lower()
+    locations_pool = [c["country"] for c in COUNTRIES]
+    where = (location or "").strip()
+    place_given = where.lower() not in {"", "any", "global", "worldwide", "anywhere", "remote"}
     listings = []
-    locations_pool = [c["country"] for c in COUNTRIES] + ["Remote"]
     for i in range(limit):
+        slot = _seeded_random("jobs-slot", role_key, loc_key, str(i))
+        period = slot.randint(10, 28)  # days a listing stays on the board
+        phase = slot.randint(0, period - 1)
+        age = (day - phase) % period  # days since it was posted
+        cycle = (day - phase) // period  # which listing currently fills this slot
+
+        rnd = _seeded_random("jobs-item", role_key, loc_key, str(i), str(cycle))
         remote = remote_only or rnd.random() < 0.4
-        loc = "Remote" if remote else rnd.choice(locations_pool[:-1])
+        picked = rnd.choice(locations_pool)
+        # If the person asked for a place, every on-site demo listing is in that place; a random
+        # country is only used when no place was given.
+        loc = "Remote" if remote else (where if place_given else picked)
         company = rnd.choice(COMPANIES)
-        posted_days = rnd.randint(0, 21)
-        salary = 40000 + (_stable_hash(role.lower()) % 50000) * rnd.uniform(0.8, 1.3)
-        job_id = hashlib.md5(f"{role}-{company}-{i}".encode()).hexdigest()[:10]
+        salary = 40000 + (_stable_hash(role_key) % 50000) * rnd.uniform(0.8, 1.3)
+        job_id = hashlib.md5(f"{role}-{company}-{i}-{cycle}".encode()).hexdigest()[:10]
         listings.append({
             "id": job_id,
             "title": role,
@@ -140,8 +211,10 @@ def job_seed_listings(role: str, location: str | None, remote_only: bool, limit:
             "remote": remote,
             "salary_usd": round(salary, -2),
             "description": _synthetic_description(role, rnd),
-            "apply_url": f"https://careeros-demo-jobs.example.com/jobs/{job_id}",
-            "posted_days_ago": posted_days,
+            "apply_url": f"https://careernova-demo-jobs.example.com/jobs/{job_id}",
+            "posted_days_ago": age,
+            "posted_on": (today - timedelta(days=age)).isoformat(),
+            "source": "demo",
         })
     return listings
 
@@ -160,44 +233,8 @@ def _synthetic_description(role: str, rnd: random.Random) -> str:
 
 
 def risk_training_dataset() -> list[dict]:
-    """Seed dataset used to train the AI-automation-risk classifier at startup."""
-    # (title, routineness, creativity, social, physical, data_driven, label)
-    rows = [
-        ("Data Entry Clerk", 0.95, 0.05, 0.10, 0.05, 0.90, "High"),
-        ("Cashier", 0.85, 0.05, 0.30, 0.20, 0.60, "High"),
-        ("Telemarketer", 0.80, 0.10, 0.40, 0.05, 0.50, "High"),
-        ("Bookkeeper", 0.80, 0.10, 0.20, 0.02, 0.85, "High"),
-        ("Assembly Line Worker", 0.90, 0.05, 0.10, 0.90, 0.30, "High"),
-        ("Proofreader", 0.75, 0.15, 0.10, 0.02, 0.55, "High"),
-        ("Toll Booth Operator", 0.92, 0.02, 0.15, 0.30, 0.20, "High"),
-        ("Paralegal", 0.60, 0.25, 0.30, 0.02, 0.70, "Medium"),
-        ("Financial Analyst", 0.55, 0.30, 0.40, 0.02, 0.85, "Medium"),
-        ("Customer Support Specialist", 0.60, 0.20, 0.70, 0.05, 0.40, "Medium"),
-        ("Marketing Coordinator", 0.45, 0.55, 0.55, 0.05, 0.50, "Medium"),
-        ("QA Engineer", 0.55, 0.35, 0.30, 0.02, 0.60, "Medium"),
-        ("Electrician", 0.35, 0.40, 0.50, 0.85, 0.15, "Medium"),
-        ("Truck Driver", 0.70, 0.10, 0.20, 0.80, 0.25, "Medium"),
-        ("HR Generalist", 0.50, 0.35, 0.75, 0.02, 0.45, "Medium"),
-        ("Recruiter", 0.50, 0.30, 0.80, 0.02, 0.45, "Medium"),
-        ("Business Analyst", 0.45, 0.45, 0.55, 0.02, 0.75, "Medium"),
-        ("Graphic Designer", 0.30, 0.85, 0.30, 0.05, 0.30, "Low"),
-        ("Registered Nurse", 0.25, 0.40, 0.90, 0.60, 0.35, "Low"),
-        ("Software Engineer", 0.35, 0.75, 0.40, 0.02, 0.55, "Low"),
-        ("Product Manager", 0.25, 0.65, 0.85, 0.02, 0.45, "Low"),
-        ("Psychologist", 0.15, 0.55, 0.95, 0.05, 0.25, "Low"),
-        ("Data Scientist", 0.35, 0.70, 0.40, 0.02, 0.90, "Low"),
-        ("Teacher", 0.25, 0.60, 0.90, 0.10, 0.30, "Low"),
-        ("UI/UX Designer", 0.25, 0.85, 0.55, 0.02, 0.35, "Low"),
-        ("ML Engineer", 0.30, 0.65, 0.35, 0.02, 0.92, "Low"),
-        ("Physician", 0.15, 0.45, 0.90, 0.40, 0.40, "Low"),
-        ("Skilled Tradesperson (Plumber)", 0.30, 0.35, 0.55, 0.90, 0.10, "Low"),
-        ("Event Planner", 0.30, 0.65, 0.85, 0.20, 0.30, "Low"),
-        ("Management Consultant", 0.20, 0.60, 0.85, 0.02, 0.65, "Low"),
-    ]
-    return [
-        {
-            "title": r[0], "routineness": r[1], "creativity": r[2],
-            "social": r[3], "physical": r[4], "data_driven": r[5], "risk": r[6],
-        }
-        for r in rows
-    ]
+    """The AI-automation-risk training data. It now lives in risk_data.py (110 jobs with task
+    descriptions); this function is kept so older imports keep working."""
+    from app.services.risk_data import risk_rows
+
+    return risk_rows()

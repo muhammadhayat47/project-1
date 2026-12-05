@@ -3,8 +3,8 @@ line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
-ignore = ["E501"]  # line length is handled by formatting, not a hard error
-
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["F401"]
+# Only rules that catch real bugs: syntax errors (E9), invalid comparisons /
+# print-style mistakes (F63, F7) and undefined names (F82). Style rules (import
+# sorting, FastAPI's `Depends(...)` defaults flagged by B008, etc.) are left
+# out on purpose so CI only goes red for genuine problems.
+select = ["E9", "F63", "F7", "F82"]

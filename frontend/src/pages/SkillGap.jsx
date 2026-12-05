@@ -115,6 +115,14 @@ export default function SkillGap() {
             </div>
           </Card>
 
+          {result.note && (
+            <Card className="border-amber-400/20 bg-amber-500/5 text-sm text-ink-200">{result.note}</Card>
+          )}
+          <p className="text-xs text-ink-400">
+            The score combines how many of the job's skills you have with how similar the two texts are. Only skills from
+            our list of common skills are detected, so a skill written another way can be missed: treat the score as a guide.
+          </p>
+
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Card>
               <p className="mb-3 flex items-center gap-1.5 text-sm font-medium text-glow-300">

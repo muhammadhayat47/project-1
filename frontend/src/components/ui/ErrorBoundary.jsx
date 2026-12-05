@@ -14,7 +14,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     // In a production build this is where you'd forward to an error-tracking service.
-    console.error("CareerOS crashed:", error, info);
+    console.error("CareerNova AI crashed:", error, info);
   }
 
   handleReset = () => {
@@ -32,7 +32,7 @@ export default class ErrorBoundary extends Component {
           <div>
             <h1 className="font-display text-xl font-semibold text-white">Something went wrong</h1>
             <p className="mt-1.5 max-w-sm text-sm text-ink-300">
-              This part of CareerOS hit an unexpected error. Your data is safe — try reloading this section.
+              This part of CareerNova AI hit an unexpected error. Your data is safe — try reloading this section.
             </p>
           </div>
           <div className="flex gap-3">

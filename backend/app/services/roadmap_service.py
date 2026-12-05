@@ -13,6 +13,20 @@ import json
 import re
 
 from app.services import ai_client
+from app.services import roadmap_fields_business, roadmap_fields_other, roadmap_fields_tech
+
+# Curated, field-specific roadmaps (real courses, tools, projects, credentials).
+ALL_FIELDS: list[dict] = [
+    *roadmap_fields_tech.FIELDS,
+    *roadmap_fields_business.FIELDS,
+    *roadmap_fields_other.FIELDS,
+]
+_ROLE_TO_FIELD: dict[str, dict] = {role: f for f in ALL_FIELDS for role in f["roles"]}
+# Words that say nothing about the field (seniority, generic job nouns).
+_GENERIC_WORDS = {
+    "engineer", "developer", "manager", "analyst", "specialist", "executive", "officer", "senior", "junior",
+    "lead", "principal", "staff", "intern", "associate", "assistant", "head", "director", "of", "and", "the", "for", "a", "an",
+}
 
 ROLE_SKILL_MAP: dict[str, list[str]] = {
     "software engineer": ["git", "python", "sql", "rest api", "docker", "ci/cd", "problem solving"],
@@ -64,7 +78,7 @@ def _required_skills_for(target_role: str) -> list[str]:
     return GENERIC_SKILLS
 
 
-def _template_roadmap(current_role: str | None, target_role: str, known_skills: list[str], weekly_hours: int) -> dict:
+def _generic_roadmap(current_role: str | None, target_role: str, known_skills: list[str], weekly_hours: int) -> dict:
     required = _required_skills_for(target_role)
     known_l = {s.lower() for s in known_skills}
     gap_skills = [s for s in required if s.lower() not in known_l] or required[:4]
@@ -119,10 +133,108 @@ def _template_roadmap(current_role: str | None, target_role: str, known_skills: 
         f"{current_role or 'your current background'} to {target_role} in about 90 days, "
         f"closing the gap on: {', '.join(gap_skills[:5]) if gap_skills else 'role-specific polish'}."
     )
-    return {"target_role": target_role, "source": "template", "summary": summary, "weeks": weeks}
+    return {"target_role": target_role, "source": "template", "summary": summary, "weeks": weeks, "field": None, "resources": []}
+
+
+def _normalise(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9+#/ ]", " ", text.lower())).strip()
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def find_field(target_role: str) -> tuple[dict | None, bool]:
+    """The curated field roadmap for a role, and whether the match is exact.
+
+    Exact: the role is listed, or contains a listed role ("Senior Data Scientist").
+    Otherwise the field sharing the most distinctive words ("Cloud Developer" ->
+    cloud) is used and the caller says so. (None, False) means no field fits."""
+    target = _normalise(target_role)
+    if not target:
+        return None, False
+    if target in _ROLE_TO_FIELD:
+        return _ROLE_TO_FIELD[target], True
+    contained = [r for r in _ROLE_TO_FIELD if re.search(rf"(?<![a-z0-9]){re.escape(r)}(?![a-z0-9])", target)]
+    if contained:
+        return _ROLE_TO_FIELD[max(contained, key=len)], True
+
+    words = {_stem(w) for w in target.split() if w not in _GENERIC_WORDS and len(w) >= 3}
+    best, best_score = None, 0
+    for f in ALL_FIELDS:
+        vocabulary = {_stem(w) for text in [f["label"], *f["roles"]] for w in _normalise(text).split()}
+        score = len(words & vocabulary)
+        if score > best_score:
+            best, best_score = f, score
+    return (best, False) if best else (None, False)
+
+
+def _field_roadmap(fld: dict, current_role: str | None, target_role: str, known_skills: list[str],
+                   weekly_hours: int, exact: bool) -> dict:
+    known = {s.lower().strip() for s in known_skills}
+    have = [s for s in fld["skills"] if s.lower() in known]
+    gap = [s for s in fld["skills"] if s.lower() not in known]
+    practice_hours = max(1, weekly_hours // 2)
+
+    if have:
+        audit = (f"You already list {', '.join(have)}: move quickly through those topics and spend the time you save "
+                 f"on the gaps ({', '.join(gap) if gap else 'projects and interview practice'})")
+    else:
+        audit = "Skim every stage of this plan and mark which topics are new to you; start with those"
+    focus1, tasks1 = fld["c1"]
+    focus2, tasks2 = fld["c2"]
+
+    weeks = [
+        {"week_range": "Week 1-2", "focus": "Foundations & role clarity",
+         "tasks": [*fld["found"], audit,
+                   f"Block {weekly_hours}h a week in your calendar (about {weekly_hours * 13}h over 13 weeks)"],
+         "milestone": "Gap list and study schedule locked in"},
+        {"week_range": "Week 3-4", "focus": focus1,
+         "tasks": [*tasks1, f"Spend about {practice_hours}h of each week's {weekly_hours}h on hands-on practice, not just reading or watching"],
+         "milestone": f"{focus1}: you can explain and use it without notes"},
+        {"week_range": "Week 5-6", "focus": focus2,
+         "tasks": [*tasks2, "Write a short note each week on what you learned and what still confuses you"],
+         "milestone": f"{focus2}: you can explain and use it without notes"},
+        {"week_range": "Week 7-8", "focus": "Applied mini-project",
+         "tasks": [fld["project"], "Write it up (README or case study with screenshots or results) so you can show it to employers"],
+         "milestone": "First portfolio-ready project shipped and written up"},
+        {"week_range": "Week 9-10", "focus": "Portfolio & real-world practice",
+         "tasks": [fld["capstone"], "Share your work with a mentor, teacher or an online community in your field and improve it from their feedback"],
+         "milestone": "Second strong portfolio piece with feedback applied"},
+        {"week_range": "Week 11", "focus": "Interview & networking prep",
+         "tasks": [*fld["interview"],
+                   f"Rewrite your resume and LinkedIn around {target_role}, using your projects as evidence",
+                   "Prepare 5 STAR-format stories and contact 10 people in your target field for short informational chats"],
+         "milestone": "Interview-ready resume, STAR stories and practised answers"},
+        {"week_range": "Week 12-13", "focus": "Job-ready polish & applications",
+         "tasks": [f"Choose which credential or resource to invest in next: {'; '.join(fld['creds'])}",
+                   f"Apply to a focused list of {target_role} roles using the Auto-Apply module, tailoring each application",
+                   "Do mock interviews and improve your resume and portfolio from the feedback"],
+         "milestone": "Actively applying and interviewing with a tightened pipeline"},
+    ]
+
+    summary = (
+        f"A {weekly_hours}h/week plan to move from {current_role or 'your current background'} to {target_role} in about 90 days, "
+        f"following the standard learning path for {fld['label'].lower()}. "
+        + (f"Skills still to build: {', '.join(gap[:5])}." if gap else "You already list the core skills, so the plan focuses on projects and interviews.")
+    )
+    if not exact:
+        summary += f" We did not find a roadmap titled \"{target_role}\", so this follows the closest field: {fld['label']}."
+    if weekly_hours < 6:
+        summary += " At under 6 hours a week this usually takes longer than 90 days: treat each block as about two weeks."
+    return {"target_role": target_role, "source": "template", "summary": summary, "weeks": weeks,
+            "field": fld["label"], "resources": fld["creds"]}
+
+
+def _template_roadmap(current_role: str | None, target_role: str, known_skills: list[str], weekly_hours: int) -> dict:
+    fld, exact = find_field(target_role)
+    if fld:
+        return _field_roadmap(fld, current_role, target_role, known_skills, weekly_hours, exact)
+    return _generic_roadmap(current_role, target_role, known_skills, weekly_hours)
 
 
 def generate_roadmap(current_role: str | None, target_role: str, known_skills: list[str], weekly_hours: int) -> dict:
+    fld, _exact = find_field(target_role)
     system_prompt = (
         "You are a career coach AI. Generate a realistic, personalized 90-day learning "
         "roadmap as STRICT JSON only (no markdown fences), matching exactly this schema: "
@@ -136,7 +248,8 @@ def generate_roadmap(current_role: str | None, target_role: str, known_skills: l
         f"Target role: {target_role}\n"
         f"Known skills: {', '.join(known_skills) if known_skills else 'none listed'}\n"
         f"Available study time: {weekly_hours} hours/week\n"
-        "Generate the roadmap JSON now."
+        + (f"Field: {fld['label']}. Real credentials and resources to reference where they fit: {'; '.join(fld['creds'])}.\n" if fld else "")
+        + "Generate the roadmap JSON now."
     )
     raw = ai_client.generate(system_prompt, user_prompt, max_tokens=1400)
     if raw:
@@ -150,6 +263,8 @@ def generate_roadmap(current_role: str | None, target_role: str, known_skills: l
                 "source": "openai",
                 "summary": data["summary"],
                 "weeks": data["weeks"],
+                "field": fld["label"] if fld else None,
+                "resources": fld["creds"] if fld else [],
             }
         except Exception:
             pass  # fall through to template

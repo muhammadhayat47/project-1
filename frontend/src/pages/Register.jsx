@@ -4,6 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import Button from "../components/ui/Button";
+import PasswordInput from "../components/ui/PasswordInput";
 import Logo from "../components/ui/Logo";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 
@@ -25,7 +26,7 @@ export default function Register() {
     const res = await register(fullName, email, password);
     setLoading(false);
     if (res.ok) {
-      toast.success("Account created — welcome to CareerOS.");
+      toast.success("Account created — welcome to CareerNova AI.");
       navigate("/app", { replace: true });
     } else {
       setError(res.error);
@@ -40,7 +41,7 @@ export default function Register() {
       <div className="relative w-full max-w-sm animate-rise">
         <Link to="/" className="mb-8 flex items-center justify-center gap-3">
           <Logo size={38} />
-          <span className="font-display text-xl font-semibold text-white">CareerOS</span>
+          <span className="font-display text-xl font-semibold text-white">CareerNova AI</span>
         </Link>
 
         <div className="rounded-xl2 border border-white/10 bg-ink-900/60 p-7 shadow-glow backdrop-blur-xl">
@@ -73,14 +74,12 @@ export default function Register() {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-ink-200">Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none placeholder:text-ink-400 focus:border-glow-400 focus:ring-2 focus:ring-glow-400/20"
                 placeholder="At least 8 characters, with a letter and a number"
               />
             </div>

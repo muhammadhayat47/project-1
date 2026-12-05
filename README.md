@@ -1,4 +1,4 @@
-# CareerOS — AI Career Operating System
+# CareerNova AI — Intelligent Career Intelligence Platform
 
 Predictive AI for workforce intelligence and autonomous job applications.
 
@@ -9,18 +9,18 @@ Submitted by **Muhammad Hayat (222811)**.
 
 ## What it is
 
-CareerOS is a full-stack, AI-powered career intelligence platform that combines six modules into a single "operating system" for a job search:
+CareerNova AI is a full-stack, AI-powered career intelligence platform that combines six modules into a single intelligent platform for a job search:
 
 | # | Module | What it does |
 |---|--------|--------------|
-| 1 | **Predictive Hiring Analytics** | Forecasts hiring volume for any role/location 1–12 months out, using trend + seasonal decomposition over 24 months of history. |
-| 2 | **Global Salary Mapping** | Interactive world map of median salary, remote share, and demand index for any role across 15 countries. |
-| 3 | **AI Career Copilot** | Generates a personalized 90-day learning roadmap (GPT-4o if configured, otherwise a rule-based generator built from a curated skills taxonomy). |
-| 4 | **Skill Gap Analyzer** | Parses an uploaded resume (PDF/DOCX/TXT), extracts skills, and compares them against a job description with a TF-IDF + taxonomy match score. |
-| 5 | **AI Job Risk Assessment** | A RandomForest classifier estimates a role's AI-automation exposure (Low/Medium/High) with concrete drivers and resilience tips. |
-| 6 | **Autonomous Job Application Agent** | Matches a resume against job listings, ranks by fit, and auto-drafts a tailored cover letter + resume bullet suggestions per job. |
+| 1 | **Predictive Hiring Analytics** | Weekly hiring trend and a short forecast for a role, built from **real job postings** that the app records in its database from live job boards (Remotive, RemoteOK, Arbeitnow). When there is not enough real data yet, it says so instead of drawing a chart. |
+| 2 | **Global Salary Mapping** | Interactive world map of median salary, remote share, demand and growth for any role. US figures use official data, 17 more countries use a 2025 developer survey, and the rest are estimates marked with a confidence level. Trend chart: last 12 months and next 10 years. |
+| 3 | **AI Career Copilot** | A 90-day learning roadmap from curated, field-specific plans (40 fields covering all 65 roles: real courses, tools, projects and certifications), personalised to your skills, plus **real open vacancies** for the role. GPT-4o is used instead if a key is configured. |
+| 4 | **Skill Gap Analyzer** | Parses an uploaded resume (PDF/DOCX/TXT), extracts skills (taxonomy matching with aliases and guards) and compares them with a job description (skill coverage + TF-IDF similarity). |
+| 5 | **AI Job Risk Assessment** | A RandomForest classifier plus similarity search (trained on 110 jobs) estimates a role's AI-automation exposure (Low/Medium/High) with drivers, resilience tips, and a confidence level that says how much to trust the answer. |
+| 6 | **Autonomous Job Application Agent** | Matches a resume against real, currently open vacancies, ranks them by fit, and drafts a tailored cover letter + resume bullet suggestions per job. |
 
-Everything runs **fully functional with zero external accounts** — every AI-powered feature has a genuinely useful rule-based/statistical fallback, and upgrades automatically to GPT-4o / live job data if you add your own API keys.
+The app shows **real data or says there is none**: built-in sample data (sample jobs, simulated hiring history) is switched off by default (`DEMO_DATA_ENABLED=false`) and exists only for offline demos and automated tests. Every AI-style feature that needs an external key (GPT-4o, Adzuna) still works without it. How good the models are, measured honestly, is in **[EVALUATION.md](EVALUATION.md)**.
 
 ---
 
@@ -36,7 +36,7 @@ Everything runs **fully functional with zero external accounts** — every AI-po
 | Resume parsing | pdfplumber, python-docx |
 | Optional AI | OpenAI API (GPT-4o) |
 | Optional live jobs | Adzuna Jobs API |
-| Testing | pytest + httpx (backend, 40+ tests across every module) |
+| Testing | pytest + httpx (backend tests for every module) |
 | Deployment | Docker + docker-compose (nginx-served frontend, proxied API) |
 
 ---
@@ -106,7 +106,7 @@ copy .env.example .env        # Windows
 python run.py
 ```
 
-The API starts at **http://127.0.0.1:8000** (interactive docs at `/docs`, health check at `/api/health`). The SQLite database (`careeros.db`) and its tables are created automatically on first run.
+The API starts at **http://127.0.0.1:8000** (interactive docs at `/docs`, health check at `/api/health`). The SQLite database (`careernova.db`) and its tables are created automatically on first run.
 
 ### 2. Frontend
 
@@ -137,33 +137,39 @@ docker compose up --build
 - Frontend (nginx, proxies `/api` to the backend container): **http://localhost**
 - Backend API: **http://localhost:8000**
 
-SQLite data persists in a named volume (`careeros-data`) across container restarts. To enable GPT-4o or live job listings, uncomment and fill in the relevant environment variables in `docker-compose.yml` before running.
+SQLite data persists in a named volume (`careernova-data`) across container restarts. To enable GPT-4o or live job listings, uncomment and fill in the relevant environment variables in `docker-compose.yml` before running.
 
 ---
 
-## Running the tests
+## Running the tests and the model evaluation
 
 ```bash
 cd backend
 pip install -r requirements.txt   # includes pytest + httpx
 pytest
+python evaluate_models.py          # measures the models and writes evaluation_report.md
 ```
 
-The suite spins up an isolated in-memory SQLite database per run (never touches `careeros.db`) and covers registration/login, every module's core endpoint, deterministic-output guarantees, and authorization checks (e.g. the application queue requires a logged-in user).
+The suite spins up an isolated in-memory SQLite database per run (never touches `careernova.db`) and covers registration/login, every module's core endpoint, deterministic-output guarantees, and authorization checks (e.g. the application queue requires a logged-in user).
 
 ---
 
 ## Optional: unlock live AI and live job data
 
-CareerOS works completely out of the box. Add either of these to `backend/.env` to upgrade specific features:
+CareerNova AI works completely out of the box. Add either of these to `backend/.env` to upgrade specific features:
 
 ```env
 # Richer Career Copilot roadmaps + cover letters (GPT-4o instead of the built-in template engine)
 OPENAI_API_KEY=sk-...
 
-# Real job listings in Auto-Apply instead of the bundled realistic sample dataset
+# Optional extra job coverage in Auto-Apply and Copilot (Adzuna), on top of the free boards
+# that need no key (Remotive, RemoteOK, Arbeitnow)
 ADZUNA_APP_ID=...
 ADZUNA_APP_KEY=...
+
+# Developer/demo only: bring back the built-in SAMPLE jobs and SIMULATED hiring history.
+# Leave this off to see only real data.
+# DEMO_DATA_ENABLED=true
 ```
 
 Get a free Adzuna developer key at https://developer.adzuna.com.
@@ -174,7 +180,8 @@ Get a free Adzuna developer key at https://developer.adzuna.com.
 
 - **Every "AI" feature degrades gracefully.** If no `OPENAI_API_KEY` is set, the Career Copilot and cover-letter generator fall back to a deterministic, still-personalized template engine — the app never shows a broken or empty state for lack of a key.
 - **Auto-Apply never automates actual submissions.** It matches, ranks, and drafts — the person reviews and clicks through to apply manually. This is a deliberate choice: automated login/submission against LinkedIn/Indeed/Glassdoor violates their terms of service.
-- **All synthetic data is deterministic**, seeded from a hash of the query parameters (role, location, country). The same role always produces the same forecast/salary numbers across restarts, which keeps demos and screenshots reproducible.
+- **Real data or an honest "no data".** Job vacancies come from live job boards and every one links to its real posting; when none exist for a role, the app says so and links to job-board searches. Hiring trends are counted from real postings recorded in the database, and no chart is drawn until there is enough history. Where a number is an estimate (for example salary for countries without survey data), it is labelled with a confidence level.
+- **Measured, not claimed.** Model accuracy is measured with leave-one-out validation and a held-out test set (`backend/evaluate_models.py`, results in `EVALUATION.md`), including the weak spots.
 - **The frontend never crashes to a blank screen.** A top-level error boundary catches render errors and shows a recovery screen instead, and a toast notification system surfaces every API error inline without blocking the rest of the page.
 - **Mobile-first navigation.** The sidebar collapses into a slide-out drawer under the `md` breakpoint, and every page/table is usable down to phone widths.
 

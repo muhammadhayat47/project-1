@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Compass, Sparkles, CheckCircle2, Flag, Download } from "lucide-react";
+import { Compass, Sparkles, CheckCircle2, Flag, Download, ExternalLink, MapPin, Building2, Clock } from "lucide-react";
 import { api, apiErrorMessage } from "../api/client";
 import { useToast } from "../context/ToastContext";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
+import Loader from "../components/ui/Loader";
 import { useResume } from "../context/ResumeContext";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import { downloadRoadmapText } from "../utils/exportRoadmap";
@@ -17,9 +18,29 @@ export default function Copilot() {
   const [targetRole, setTargetRole] = useState("Data Scientist");
   const [knownSkillsText, setKnownSkillsText] = useState(skills.join(", "));
   const [weeklyHours, setWeeklyHours] = useState(8);
+  const [jobLocation, setJobLocation] = useState("");
+  const [vacancies, setVacancies] = useState(null); // real open vacancies for the target role
+  const [vacLoading, setVacLoading] = useState(false);
+  const [vacError, setVacError] = useState("");
   const [roadmap, setRoadmap] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Real open vacancies for the roadmap's target role. Loaded after the roadmap, so a slow or
+  // failing job board never delays or breaks the roadmap itself.
+  async function loadVacancies(role, place) {
+    setVacLoading(true);
+    setVacError("");
+    setVacancies(null);
+    try {
+      const { data } = await api.get("/api/copilot/vacancies", { params: { role, location: place || undefined } });
+      setVacancies(data);
+    } catch (err) {
+      setVacError(apiErrorMessage(err, "Couldn't check the job boards right now."));
+    } finally {
+      setVacLoading(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -36,6 +57,7 @@ export default function Copilot() {
       });
       setRoadmap(data);
       toast.success("Your roadmap is ready.");
+      loadVacancies(targetRole, jobLocation.trim());
     } catch (err) {
       const msg = apiErrorMessage(err);
       setError(msg);
@@ -82,6 +104,15 @@ export default function Copilot() {
             )}
           </div>
           <div>
+            <label className="mb-1.5 block text-xs font-medium text-ink-300">Job location for vacancies (optional)</label>
+            <input
+              value={jobLocation}
+              onChange={(e) => setJobLocation(e.target.value)}
+              placeholder="e.g. Pakistan, London, Remote"
+              className="w-full max-w-xs rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none placeholder:text-ink-400 focus:border-glow-400"
+            />
+          </div>
+          <div>
             <label className="mb-1.5 block text-xs font-medium text-ink-300">Weekly study time: {weeklyHours}h</label>
             <input
               type="range" min={2} max={30} value={weeklyHours}
@@ -106,10 +137,13 @@ export default function Copilot() {
                   <Sparkles size={13} /> Your path to {roadmap.target_role}
                 </p>
                 <p className="mt-2 text-sm text-ink-200">{roadmap.summary}</p>
+                {roadmap.field && (
+                  <p className="mt-2 text-xs text-ink-400">Field: {roadmap.field}</p>
+                )}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
                 <Badge tone={roadmap.source === "openai" ? "forecast" : "neutral"}>
-                  {roadmap.source === "openai" ? "GPT-4o" : "Smart template"}
+                  {roadmap.source === "openai" ? "GPT-4o" : roadmap.field ? "Curated field roadmap" : "Smart template"}
                 </Badge>
                 <button
                   onClick={() => {
@@ -123,6 +157,90 @@ export default function Copilot() {
               </div>
             </div>
           </Card>
+
+          {roadmap.resources?.length > 0 && (
+            <Card>
+              <p className="text-xs font-medium text-glow-300">Real courses, certifications and practice sites for this field</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {roadmap.resources.map((r) => (
+                  <li key={r}>
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(r)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Search for ${r}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-ink-200 transition-colors hover:border-glow-400/50 hover:text-glow-200"
+                    >
+                      {r} <ExternalLink size={10} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {(vacLoading || vacancies || vacError) && (
+            <Card>
+              <p className="font-display text-base font-semibold text-white">Real open vacancies for {roadmap.target_role}</p>
+              {vacLoading && <Loader label="Checking live job boards…" />}
+              {vacError && <p className="mt-2 text-sm text-red-300">{vacError}</p>}
+              {vacancies && (
+                <>
+                  {vacancies.sources.length > 0 && (
+                    <p className="mt-1 text-xs text-ink-400">
+                      Live listings · via {vacancies.sources.join(", ")}. Click a vacancy to open the real posting.
+                    </p>
+                  )}
+                  {vacancies.notice && <p className="mt-3 text-sm text-ink-200">{vacancies.notice}</p>}
+                  {vacancies.jobs.length > 0 && (
+                    <ul className="mt-3 divide-y divide-white/10">
+                      {vacancies.jobs.map((job) => (
+                        <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <div className="min-w-0">
+                            <a
+                              href={job.apply_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-white underline-offset-2 transition-colors hover:text-glow-300 hover:underline"
+                            >
+                              {job.title}
+                            </a>
+                            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-300">
+                              <span className="flex items-center gap-1"><Building2 size={12} /> {job.company}</span>
+                              <span className="flex items-center gap-1"><MapPin size={12} /> {job.location}</span>
+                              <span className="flex items-center gap-1">
+                                <Clock size={12} /> {job.posted_days_ago === 0 ? "Today" : `${job.posted_days_ago}d ago`}
+                              </span>
+                              {job.source_name && <span>via {job.source_name}</span>}
+                            </p>
+                          </div>
+                          <a href={job.apply_url} target="_blank" rel="noreferrer" title={`Open this vacancy at ${job.company}`}>
+                            <Button size="sm"><ExternalLink size={14} /> View vacancy</Button>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {vacancies.board_links.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-ink-400">Search more on job boards:</span>
+                      {vacancies.board_links.map((l) => (
+                        <a
+                          key={l.name}
+                          href={l.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-glow-400/50 bg-glow-500/10 px-3 py-1 text-xs font-medium text-glow-200 transition-colors hover:bg-glow-500/20"
+                        >
+                          {l.name} <ExternalLink size={11} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
 
           <div className="space-y-4">
             {roadmap.weeks.map((week, i) => (

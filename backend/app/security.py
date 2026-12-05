@@ -1,10 +1,10 @@
 """Password hashing and JWT session tokens."""
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -12,8 +12,35 @@ from app.database import get_db
 from app.models import db_models
 
 settings = get_settings()
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+
+# bcrypt only looks at the first 72 bytes of a password. bcrypt >= 5.0 raises an
+# error for longer input (and passlib 1.7.4 trips over that while self-testing,
+# which made every register/login request fail with a 500). So we call bcrypt
+# directly and truncate to 72 bytes ourselves, consistently for hash + verify.
+# Hashes created earlier by passlib are standard "$2b$..." bcrypt hashes, so
+# existing accounts keep working.
+_BCRYPT_MAX_BYTES = 72
+
+
+def _to_bytes(password: str) -> bytes:
+    return password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
+
+
+class _BcryptContext:
+    """Tiny stand-in for passlib's CryptContext (same .hash / .verify names)."""
+
+    def hash(self, secret: str) -> str:
+        return bcrypt.hashpw(_to_bytes(secret), bcrypt.gensalt()).decode("utf-8")
+
+    def verify(self, secret: str, hashed: str) -> bool:
+        try:
+            return bcrypt.checkpw(_to_bytes(secret), hashed.encode("utf-8"))
+        except (ValueError, TypeError):
+            return False
+
+
+pwd_context = _BcryptContext()
 
 
 def hash_password(password: str) -> str:

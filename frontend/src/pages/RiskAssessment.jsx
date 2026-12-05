@@ -5,9 +5,19 @@ import { useToast } from "../context/ToastContext";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import GaugeChart from "../components/ui/GaugeChart";
+import OfficialOutlook from "../components/OfficialOutlook";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 
 const BAR_COLORS = { Low: "#4DF5B8", Medium: "#F0B94D", High: "#F0827D" };
+
+// How far to trust an answer (from how similar the closest known job is). Measured in testing:
+// medium ~7 in 10 right, low ~5 in 10, very low no better than guessing.
+const CONFIDENCE = {
+  high: { label: "High confidence", cls: "bg-glow-500/15 text-glow-300" },
+  medium: { label: "Medium confidence", cls: "bg-signal-500/20 text-signal-300" },
+  low: { label: "Low confidence", cls: "bg-amber-500/15 text-amber-300" },
+  very_low: { label: "Very low confidence — rough guess", cls: "bg-red-500/15 text-red-300" },
+};
 
 export default function RiskAssessment() {
   useDocumentTitle("Risk Assessment");
@@ -80,6 +90,20 @@ export default function RiskAssessment() {
                 </div>
               ))}
             </div>
+            <div className="mt-4 w-full rounded-lg border border-white/10 bg-white/5 p-3 text-xs text-ink-300">
+              <p className="flex flex-wrap items-center gap-2 font-medium text-white">
+                {result.basis === "known_job" ? "Based on a job in our data" : "Estimated from similar jobs"}
+                {CONFIDENCE[result.confidence] && (
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${CONFIDENCE[result.confidence].cls}`}>
+                    {CONFIDENCE[result.confidence].label}
+                  </span>
+                )}
+              </p>
+              {result.similar_jobs?.length > 0 && (
+                <p className="mt-1.5">Closest known jobs: {result.similar_jobs.join(", ")}</p>
+              )}
+              {result.note && <p className="mt-1.5">{result.note}</p>}
+            </div>
           </Card>
 
           <div className="space-y-6">
@@ -110,6 +134,8 @@ export default function RiskAssessment() {
           </div>
         </div>
       )}
+
+      {result?.official_outlook && <OfficialOutlook outlook={result.official_outlook} />}
     </div>
   );
 }

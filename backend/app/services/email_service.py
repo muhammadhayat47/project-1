@@ -12,7 +12,7 @@ from email.mime.text import MIMEText
 
 from app.config import get_settings
 
-logger = logging.getLogger("careeros.email")
+logger = logging.getLogger("careernova.email")
 settings = get_settings()
 
 

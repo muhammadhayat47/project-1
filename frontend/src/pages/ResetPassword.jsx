@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { api, apiErrorMessage } from "../api/client";
 import { useToast } from "../context/ToastContext";
 import Button from "../components/ui/Button";
+import PasswordInput from "../components/ui/PasswordInput";
 import Logo from "../components/ui/Logo";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 
@@ -41,7 +42,7 @@ export default function ResetPassword() {
       <div className="relative w-full max-w-sm animate-rise">
         <Link to="/" className="mb-8 flex items-center justify-center gap-3">
           <Logo size={38} />
-          <span className="font-display text-xl font-semibold text-white">CareerOS</span>
+          <span className="font-display text-xl font-semibold text-white">CareerNova AI</span>
         </Link>
 
         <div className="rounded-xl2 border border-white/10 bg-ink-900/60 p-7 shadow-glow backdrop-blur-xl">
@@ -67,14 +68,12 @@ export default function ResetPassword() {
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-ink-200">New password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={8}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none placeholder:text-ink-400 focus:border-glow-400 focus:ring-2 focus:ring-glow-400/20"
                   placeholder="At least 8 characters, with a letter and a number"
                 />
               </div>

@@ -18,7 +18,7 @@ const TITLES = {
 export default function AppLayout() {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const title = TITLES[location.pathname] || "CareerOS";
+  const title = TITLES[location.pathname] || "CareerNova AI";
 
   useDocumentTitle(title);
 

@@ -39,7 +39,7 @@ def test_me_requires_authentication(client):
 def test_me_returns_current_user(client, auth_headers):
     res = client.get("/api/auth/me", headers=auth_headers)
     assert res.status_code == 200
-    assert res.json()["email"] == "pytest.user@careeros.test"
+    assert res.json()["email"] == "pytest.user@careernova.test"
 
 
 def test_forgot_password_returns_generic_message_for_unknown_email(client):

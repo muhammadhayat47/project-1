@@ -3,6 +3,6 @@ __pycache__/
 .venv/
 venv/
 .env
-careeros.db
+careernova.db
 tests/
 .pytest_cache/

@@ -18,10 +18,10 @@ describe("Badge", () => {
     expect(screen.getByText("Danger")).toHaveClass("text-red-300");
   });
 
-  it("falls back gracefully for an unknown tone rather than crashing", () => {
-    // TONES[tone] is undefined for an unrecognised tone — the component
-    // should still render the children instead of throwing.
+  it("falls back to the neutral style for an unknown tone instead of printing 'undefined'", () => {
     render(<Badge tone="not-a-real-tone">Still visible</Badge>);
-    expect(screen.getByText("Still visible")).toBeInTheDocument();
+    const badge = screen.getByText("Still visible");
+    expect(badge).toHaveClass("bg-white/10");
+    expect(badge.className).not.toContain("undefined");
   });
 });

@@ -71,14 +71,35 @@ COURSE_CATALOG: dict[str, list[dict]] = {
 DEFAULT_COURSE = {"title": "Skill-specific short course", "provider": "Coursera / Udemy", "level": "Beginner"}
 
 JOB_TITLES: list[str] = [
+    # Software & engineering
     "Software Engineer", "Frontend Developer", "Backend Developer", "Full Stack Developer",
-    "Data Scientist", "Data Analyst", "Machine Learning Engineer", "AI Engineer",
-    "DevOps Engineer", "Cloud Engineer", "Product Manager", "Project Manager",
-    "UI/UX Designer", "QA Engineer", "Business Analyst", "Digital Marketing Specialist",
-    "Financial Analyst", "HR Generalist", "Customer Support Specialist", "Sales Executive",
-    "Content Writer", "Cybersecurity Analyst", "Mobile App Developer", "Database Administrator",
-    "Network Engineer", "Accountant", "Operations Manager", "Recruiter", "Graphic Designer",
-    "Data Engineer",
+    "Mobile App Developer", "Game Developer", "Embedded Systems Engineer", "Blockchain Developer",
+    # Data science & AI
+    "Data Scientist", "Data Analyst", "Data Engineer", "Machine Learning Engineer",
+    "AI Engineer", "Business Intelligence Analyst", "Statistician", "Research Scientist",
+    # Business & systems analysis
+    "Business Analyst", "Systems Analyst",
+    # Cyber security
+    "Cybersecurity Analyst", "Penetration Tester", "Security Engineer", "Information Security Manager",
+    # IT & infrastructure
+    "IT Support Specialist", "IT Manager", "Systems Administrator", "Network Engineer",
+    "Cloud Engineer", "Cloud Architect", "DevOps Engineer", "Site Reliability Engineer",
+    "Database Administrator", "Solutions Architect", "QA Engineer", "Technical Support Engineer",
+    # Product & project
+    "Product Manager", "Project Manager", "Scrum Master", "Program Manager",
+    # Design
+    "UI/UX Designer", "Graphic Designer", "Product Designer",
+    # Marketing & content
+    "Digital Marketing Specialist", "SEO Specialist", "Content Writer", "Social Media Manager",
+    "Marketing Manager", "Technical Writer",
+    # Finance & accounting
+    "Financial Analyst", "Accountant", "Investment Analyst", "Auditor",
+    # People, ops & sales
+    "HR Generalist", "Recruiter", "Operations Manager", "Supply Chain Analyst",
+    "Sales Executive", "Account Manager", "Customer Support Specialist", "Customer Success Manager",
+    "Management Consultant",
+    # Engineering (non-software) & other
+    "Civil Engineer", "Mechanical Engineer", "Electrical Engineer", "Teacher", "Registered Nurse",
 ]
 
 COMPANIES: list[str] = [
@@ -115,6 +136,7 @@ COUNTRIES: list[dict] = [
     {"country": "Finland", "code": "FI", "lat": 61.9, "lon": 25.7, "cost_index": 0.77},
     {"country": "Belgium", "code": "BE", "lat": 50.5, "lon": 4.5, "cost_index": 0.75},
     {"country": "Austria", "code": "AT", "lat": 47.5, "lon": 14.6, "cost_index": 0.76},
+    {"country": "Luxembourg", "code": "LU", "lat": 49.8, "lon": 6.1, "cost_index": 0.72},
 
     # Southern Europe
     {"country": "Spain", "code": "ES", "lat": 40.5, "lon": -3.7, "cost_index": 0.62},
@@ -126,14 +148,18 @@ COUNTRIES: list[dict] = [
     {"country": "Poland", "code": "PL", "lat": 51.9, "lon": 19.1, "cost_index": 0.46},
     {"country": "Romania", "code": "RO", "lat": 45.9, "lon": 24.9, "cost_index": 0.40},
     {"country": "Czech Republic", "code": "CZ", "lat": 49.8, "lon": 15.5, "cost_index": 0.50},
+    {"country": "Hungary", "code": "HU", "lat": 47.2, "lon": 19.5, "cost_index": 0.42},
+    {"country": "Estonia", "code": "EE", "lat": 58.6, "lon": 25.0, "cost_index": 0.55},
     {"country": "Ukraine", "code": "UA", "lat": 48.4, "lon": 31.2, "cost_index": 0.26},
     {"country": "Turkey", "code": "TR", "lat": 38.9, "lon": 35.2, "cost_index": 0.35},
+    {"country": "Kazakhstan", "code": "KZ", "lat": 48.0, "lon": 66.9, "cost_index": 0.33},
 
     # Middle East
     {"country": "United Arab Emirates", "code": "AE", "lat": 23.4, "lon": 53.8, "cost_index": 0.68},
     {"country": "Saudi Arabia", "code": "SA", "lat": 23.9, "lon": 45.1, "cost_index": 0.58},
     {"country": "Israel", "code": "IL", "lat": 31.0, "lon": 34.9, "cost_index": 0.86},
     {"country": "Qatar", "code": "QA", "lat": 25.3, "lon": 51.2, "cost_index": 0.72},
+    {"country": "Bahrain", "code": "BH", "lat": 26.0, "lon": 50.55, "cost_index": 0.45},
 
     # South Asia
     {"country": "India", "code": "IN", "lat": 20.6, "lon": 78.9, "cost_index": 0.28},
@@ -152,6 +178,7 @@ COUNTRIES: list[dict] = [
     {"country": "Thailand", "code": "TH", "lat": 15.9, "lon": 100.9, "cost_index": 0.31},
     {"country": "Philippines", "code": "PH", "lat": 12.9, "lon": 121.8, "cost_index": 0.24},
     {"country": "Taiwan", "code": "TW", "lat": 23.7, "lon": 121.0, "cost_index": 0.55},
+    {"country": "Hong Kong", "code": "HK", "lat": 22.3, "lon": 114.2, "cost_index": 0.68},
 
     # Oceania
     {"country": "Australia", "code": "AU", "lat": -25.3, "lon": 133.8, "cost_index": 0.88},

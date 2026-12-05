@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { AuthModalProvider } from "./context/AuthModalContext.jsx";
 import { ResumeProvider } from "./context/ResumeContext.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
 import ErrorBoundary from "./components/ui/ErrorBoundary.jsx";
@@ -14,9 +15,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <ToastProvider>
           <AuthProvider>
-            <ResumeProvider>
-              <App />
-            </ResumeProvider>
+            <AuthModalProvider>
+              <ResumeProvider>
+                <App />
+              </ResumeProvider>
+            </AuthModalProvider>
           </AuthProvider>
         </ToastProvider>
       </BrowserRouter>

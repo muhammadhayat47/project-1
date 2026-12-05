@@ -27,7 +27,7 @@ function SidebarContent({ onNavigate }) {
     <>
       <div className="flex items-center gap-3 px-6 py-7">
         <Logo size={56} />
-        <span className="font-display text-xl font-semibold text-white">CareerOS</span>
+        <span className="font-display text-xl font-semibold text-white">CareerNova AI</span>
       </div>
 
       <nav className="scroll-thin flex-1 space-y-1 overflow-y-auto px-3 py-2">

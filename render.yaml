@@ -1,7 +1,7 @@
 services:
   # Backend API — built from backend/Dockerfile
   - type: web
-    name: careeros-backend
+    name: careernova-backend
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
@@ -13,9 +13,9 @@ services:
       - key: ENVIRONMENT
         value: production
       - key: CORS_ORIGINS
-        value: https://careeros-frontend.onrender.com
+        value: https://careernova-frontend.onrender.com
       - key: DATABASE_URL
-        value: sqlite:///./data/careeros.db
+        value: sqlite:///./data/careernova.db
       - key: OPENAI_API_KEY
         sync: false
       - key: ADZUNA_APP_ID
@@ -23,19 +23,19 @@ services:
       - key: ADZUNA_APP_KEY
         sync: false
     disk:
-      name: careeros-data
+      name: careernova-data
       mountPath: /app/data
       sizeGB: 1
 
   # Frontend — static site built from the Vite build output
   - type: web
-    name: careeros-frontend
+    name: careernova-frontend
     runtime: static
-    buildCommand: cd frontend && npm ci && npm run build
+    buildCommand: cd frontend && npm install --no-audit --no-fund && npm run build
     staticPublishPath: ./frontend/dist
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://careeros-backend.onrender.com
+        value: https://careernova-backend.onrender.com
     routes:
       - type: rewrite
         source: /*

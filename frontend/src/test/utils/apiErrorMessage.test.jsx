@@ -7,9 +7,14 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(error)).toBe("Invalid credentials");
   });
 
-  it("falls back to the raw axios error message when there's no detail", () => {
-    const error = { message: "Network Error" };
-    expect(apiErrorMessage(error)).toBe("Network Error");
+  it("explains a network failure instead of showing a bare 'Network Error'", () => {
+    const error = { message: "Network Error", code: "ERR_NETWORK" };
+    expect(apiErrorMessage(error)).toMatch(/can't reach the server/i);
+  });
+
+  it("falls back to the raw error message for other failures", () => {
+    const error = { message: "timeout of 5000ms exceeded", response: { status: 504, data: {} } };
+    expect(apiErrorMessage(error)).toBe("timeout of 5000ms exceeded");
   });
 
   it("falls back to the given fallback text when nothing else is available", () => {

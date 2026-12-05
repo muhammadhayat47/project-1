@@ -1,4 +1,4 @@
-"""CareerOS API entrypoint."""
+"""CareerNova AI API entrypoint."""
 import logging
 
 from fastapi import FastAPI, Request, status
@@ -9,16 +9,16 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.routers import auth, autoapply, copilot, dashboard, hiring, risk, salary, skillgap
+from app.routers import auth, autoapply, copilot, dashboard, hiring, risk, salary, skillgap, interview_prep, salary_negotiation
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("careeros")
+logger = logging.getLogger("careernova")
 
 settings = get_settings()
 
 app = FastAPI(
-    title="CareerOS API",
-    description="AI Career Operating System — predictive hiring analytics, salary mapping, "
+    title="CareerNova AI API",
+    description="Intelligent Career Intelligence Platform — predictive hiring analytics, salary mapping, "
                 "an AI career copilot, skill-gap analysis, AI job-risk scoring, and an "
                 "autonomous job-application agent.",
     version="1.0.0",
@@ -61,11 +61,21 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    """Never leak a raw stack trace to the client — log it, return a clean message."""
+    """Never leak a raw stack trace to the client — log it, return a clean message.
+
+    Starlette runs this handler *outside* the CORS middleware, so a 500 would
+    reach the browser without CORS headers and show up in the frontend as a
+    useless "Network Error". We attach the CORS headers ourselves so the real
+    message gets through."""
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    headers = {}
+    origin = request.headers.get("origin")
+    if origin and origin in settings.cors_origin_list:
+        headers = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin"}
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Something went wrong on our end. Please try again."},
+        headers=headers,
     )
 
 
@@ -73,7 +83,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 def on_startup():
     init_db()
     logger.info(
-        "CareerOS API ready — AI features: %s | live job data: %s",
+        "CareerNova AI API ready — AI features: %s | live job data: %s",
         "enabled" if settings.ai_enabled else "template fallback",
         "enabled" if settings.live_jobs_enabled else "demo dataset",
     )
@@ -108,3 +118,5 @@ app.include_router(skillgap.router)
 app.include_router(risk.router)
 app.include_router(autoapply.router)
 app.include_router(dashboard.router)
+app.include_router(interview_prep.router)
+app.include_router(salary_negotiation.router)

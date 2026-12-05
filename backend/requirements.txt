@@ -1,4 +1,4 @@
-# CareerOS backend dependencies
+# CareerNova AI backend dependencies
 # Pinned to match the versions actually verified working in this project's
 # local environment (see backend/.venv) — previously this file listed much
 # older pins than what was installed, which is a common source of
@@ -9,7 +9,6 @@ pydantic==2.13.5
 pydantic-settings==2.15.0
 python-multipart==0.0.32
 python-jose[cryptography]==3.5.0
-passlib[bcrypt]==1.7.4
 bcrypt==5.0.0
 SQLAlchemy==2.0.52
 python-dotenv==1.2.3

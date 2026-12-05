@@ -1,4 +1,4 @@
-# Deploying CareerOS
+# Deploying CareerNova AI
 
 This project is deployment-ready as-is (both `backend/Dockerfile` and
 `frontend/Dockerfile` already exist, plus `docker-compose.yml` for local
@@ -12,13 +12,13 @@ A ready-made blueprint (`render.yaml`) is included at the project root.
 1. Push this repo to GitHub (already done if you're reading this from there).
 2. Go to https://dashboard.render.com/blueprints → **New Blueprint Instance**.
 3. Connect this GitHub repo. Render will read `render.yaml` and create:
-   - `careeros-backend` — a Docker web service (FastAPI/uvicorn) with a
+   - `careernova-backend` — a Docker web service (FastAPI/uvicorn) with a
      persistent 1GB disk for the SQLite database.
-   - `careeros-frontend` — a static site built from the Vite production build.
+   - `careernova-frontend` — a static site built from the Vite production build.
 4. Render will prompt for the "secret" env vars (`OPENAI_API_KEY`,
    `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`) — leave them blank to run in demo
    mode, or paste your keys for live AI / live jobs.
-5. Once both services are live, open `careeros-backend`'s settings and
+5. Once both services are live, open `careernova-backend`'s settings and
    update `CORS_ORIGINS` to the actual frontend URL Render assigned (it's
    pre-filled with the default naming pattern, but confirm it matches).
 6. Done — the frontend URL is your live app.

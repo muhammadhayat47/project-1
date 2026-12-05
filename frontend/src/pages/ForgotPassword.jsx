@@ -39,7 +39,7 @@ export default function ForgotPassword() {
       <div className="relative w-full max-w-sm animate-rise">
         <Link to="/" className="mb-8 flex items-center justify-center gap-3">
           <Logo size={38} />
-          <span className="font-display text-xl font-semibold text-white">CareerOS</span>
+          <span className="font-display text-xl font-semibold text-white">CareerNova AI</span>
         </Link>
 
         <div className="rounded-xl2 border border-white/10 bg-ink-900/60 p-7 shadow-glow backdrop-blur-xl">

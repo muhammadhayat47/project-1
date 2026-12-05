@@ -3,11 +3,11 @@ import { createContext, useContext, useState, useCallback } from "react";
 const ResumeContext = createContext(null);
 
 export function ResumeProvider({ children }) {
-  const [resumeText, setResumeTextState] = useState(() => localStorage.getItem("careeros_resume_text") || "");
-  const [resumeFileName, setResumeFileNameState] = useState(() => localStorage.getItem("careeros_resume_filename") || "");
+  const [resumeText, setResumeTextState] = useState(() => localStorage.getItem("careernova_resume_text") || "");
+  const [resumeFileName, setResumeFileNameState] = useState(() => localStorage.getItem("careernova_resume_filename") || "");
   const [skills, setSkillsState] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("careeros_resume_skills") || "[]");
+      return JSON.parse(localStorage.getItem("careernova_resume_skills") || "[]");
     } catch {
       return [];
     }
@@ -17,9 +17,9 @@ export function ResumeProvider({ children }) {
     setResumeTextState(text);
     setResumeFileNameState(fileName || "");
     setSkillsState(extractedSkills);
-    localStorage.setItem("careeros_resume_text", text || "");
-    localStorage.setItem("careeros_resume_filename", fileName || "");
-    localStorage.setItem("careeros_resume_skills", JSON.stringify(extractedSkills || []));
+    localStorage.setItem("careernova_resume_text", text || "");
+    localStorage.setItem("careernova_resume_filename", fileName || "");
+    localStorage.setItem("careernova_resume_skills", JSON.stringify(extractedSkills || []));
   }, []);
 
   const clearResume = useCallback(() => {

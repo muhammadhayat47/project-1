@@ -1,10 +1,12 @@
 import { useNavigate } from "react-router-dom";
-import { LogOut, User, Menu } from "lucide-react";
+import { LogOut, User, Menu, LogIn, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useAuthModal } from "../../context/AuthModalContext";
 import LiveClock from "../ui/LiveClock";
 
 export default function Topbar({ title, onMenuClick }) {
   const { user, logout } = useAuth();
+  const { openLogin, openRegister } = useAuthModal();
   const navigate = useNavigate();
 
   return (
@@ -40,9 +42,22 @@ export default function Topbar({ title, onMenuClick }) {
             </button>
           </>
         ) : (
-          <span className="rounded-full border border-glow-400/30 bg-glow-400/10 px-2.5 py-1 text-xs font-medium text-glow-300 sm:px-3">
-            Demo mode
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={openLogin}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink-300 hover:bg-white/10 hover:text-white sm:px-3"
+            >
+              <LogIn size={15} />
+              <span className="hidden sm:inline">Log in</span>
+            </button>
+            <button
+              onClick={openRegister}
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-glow-500 to-glow-600 px-2.5 py-1.5 text-sm font-medium text-ink-950 shadow-glow hover:brightness-110 sm:px-3"
+            >
+              <UserPlus size={15} />
+              <span className="hidden sm:inline">Sign up</span>
+            </button>
+          </div>
         )}
       </div>
     </header>

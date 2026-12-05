@@ -3,6 +3,7 @@ import {
   TrendingUp, Globe2, Compass, FileSearch, ShieldAlert, SendHorizonal, ArrowRight, CheckCircle2,
 } from "lucide-react";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useAuthModal } from "../context/AuthModalContext";
 import Logo from "../components/ui/Logo";
 
 const MODULES = [
@@ -73,6 +74,7 @@ function MiniForecastChart() {
 export default function Landing() {
   useDocumentTitle(null);
   const year = new Date().getFullYear();
+  const { openLogin, openRegister } = useAuthModal();
 
   return (
     <div className="min-h-screen overflow-hidden bg-ink-950 text-white">
@@ -83,18 +85,18 @@ export default function Landing() {
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <div className="flex items-center gap-3">
           <Logo size={38} />
-          <span className="font-display text-xl font-semibold text-white">CareerOS</span>
+          <span className="font-display text-xl font-semibold text-white">CareerNova AI</span>
         </div>
         <nav className="flex items-center gap-3">
-          <Link to="/login" className="rounded-lg px-4 py-2 text-sm font-medium text-ink-200 hover:bg-white/10">
+          <button onClick={openLogin} className="rounded-lg px-4 py-2 text-sm font-medium text-ink-200 hover:bg-white/10">
             Log in
-          </Link>
-          <Link
-            to="/register"
+          </button>
+          <button
+            onClick={openRegister}
             className="rounded-lg bg-gradient-to-r from-glow-500 to-glow-600 px-4 py-2 text-sm font-medium text-ink-950 shadow-glow transition-transform hover:scale-[1.03]"
           >
             Get started
-          </Link>
+          </button>
         </nav>
       </header>
 
@@ -110,7 +112,7 @@ export default function Landing() {
             </span>
           </h1>
           <p className="mt-5 max-w-md text-base text-ink-300">
-            CareerOS reads hiring trends, maps global pay, closes your skill gaps, and
+            CareerNova AI reads hiring trends, maps global pay, closes your skill gaps, and
             queues up tailored applications — six tools that turn a job search into a plan.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -207,7 +209,7 @@ export default function Landing() {
       </section>
 
       <footer className="relative border-t border-white/10 py-8 text-center text-xs text-ink-500">
-        © {year} CareerOS — a final year project. Built with FastAPI, React, and scikit-learn.
+        © {year} CareerNova AI — a final year project. Built with FastAPI, React, and scikit-learn.
       </footer>
     </div>
   );
